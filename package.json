@@ -1,0 +1,45 @@
+{
+  "name": "credicore",
+  "version": "0.1.0",
+  "description": "Motor de créditos personales y BNPL para fintech",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "node --loader ts-node/esm prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "dev": "node --loader ts-node/esm src/index.ts",
+    "build": "tsc && tsc -p tsconfig.server.json",
+    "start": "node dist/index.js",
+    "test": "vitest",
+    "lint": "tsc --noEmit"
+  },
+  "workspaces": [
+    ".",
+    "bo"
+  ],
+  "dependencies": {
+    "@fastify/cors": "^8.5.0",
+    "@fastify/helmet": "^11.1.1",
+    "@fastify/jwt": "^7.2.4",
+    "@fastify/multipart": "^8.12.0",
+    "@prisma/client": "^5.21.0",
+    "axios": "^1.7.2",
+    "decimal.js": "^10.4.3",
+    "fastify": "^4.28.1",
+    "pdfkit": "^0.14.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.11",
+    "@types/pdfkit": "^0.12.11",
+    "prisma": "^5.21.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.3",
+    "vitest": "^1.6.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

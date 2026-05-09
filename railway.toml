@@ -1,0 +1,7 @@
+[build]
+builder = "dockerfile"
+
+[deploy]
+startCommand = "sh -c 'npx prisma migrate deploy || true && npm run start'"
+healthcheckPath = "/health"
+healthcheckTimeout = 300

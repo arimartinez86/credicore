@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Canal {
+  APP
+  SUCURSAL
+}
+
+enum EstadoCredito {
+  VIGENTE
+  EN_MORA
+  REFINANCIADO
+  CANCELADO
+  CASTIGADO
+  RECHAZADO
+}
+
+enum TipoCargo {
+  MONTO_FIJO
+  PORCENTAJE_MONTO
+  PORCENTAJE_CUOTA
+  PORCENTAJE_SALDO
+}
+
+enum RolBO {
+  SUPER_ADMIN
+  ADMIN
+  OPERADOR
+  READONLY
+  DEVELOPER
+}
+
+enum EstadoUsuario {
+  ACTIVO
+  INACTIVO
+  BLOQUEADO
+}
+
+enum EstadoComercio {
+  ACTIVO
+  INACTIVO
+}
+
+enum TipoAmortizacion {
+  FRANCES
+  ALEMAN
+}
+
+model Provincia {
+  id        String   @id @default(uuid())
+  nombre    String   @unique
+  codigo    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sucursales Sucursal[]
+}
+
+model Sucursal {
+  id           String   @id @default(uuid())
+  nombre       String
+  provinciaId  String
+  apiKey       String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  provincia Provincia @relation(fields: [provinciaId], references: [id])
+
+  @@index([provinciaId])
+}
+
+model Plan {
+  id               String   @id @default(uuid())
+  nombre           String
+  descripcion      String?
+  canal            Canal
+  tnaAnual         Decimal  @db.Numeric(18, 4)
+  cuotasMin        Int
+  cuotasMax        Int
+  montoMin         Decimal  @db.Numeric(18, 4)
+  montoMax         Decimal  @db.Numeric(18, 4)
+  tipoAmortizacion TipoAmortizacion
+  activo           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cargos    CargoPlan[]
+  creditos  Credito[]
+
+  @@unique([nombre, canal])
+}
+
+model CargoPlan {
+  id        String    @id @default(uuid())
+  planId    String
+  orden     Int       @default(1)
+  tipo      TipoCargo
+  valor     Decimal   @db.Numeric(18, 4)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+}
+
+model Usuario {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  nombre    String
+  apellido  String
+  dni       String   @unique
+  telefono  String?
+  cvuApp    String?
+  estado    EstadoUsuario @default(ACTIVO)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lineaCredito LineaCredito?
+}
+
+model LineaCredito {
+  id          String   @id @default(uuid())
+  usuarioId   String   @unique
+  webhookUrl  String?
+  limiteAct   Decimal  @db.Numeric(18, 4) @default(0)
+  limiteDisp  Decimal  @db.Numeric(18, 4) @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  creditos Credito[]
+
+  @@index([usuarioId])
+}
+
+model Credito {
+  id                String   @id @default(uuid())
+  lineaCreditoId    String
+  planId            String
+  montoSolicitado   Decimal  @db.Numeric(18, 4)
+  monto             Decimal  @db.Numeric(18, 4)
+  cuotas            Int
+  tnaAplicada       Decimal  @db.Numeric(18, 4)
+  temAplicada       Decimal  @db.Numeric(18, 4)
+  cftAplicada       Decimal  @db.Numeric(18, 4)
+  estado            EstadoCredito @default(VIGENTE)
+  canal             Canal
+  fechaOtorgamiento DateTime @default(now())
+  fechaPrimeraCuota DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  lineaCredito LineaCredito @relation(fields: [lineaCreditoId], references: [id], onDelete: Cascade)
+  plan         Plan         @relation(fields: [planId], references: [id])
+
+  cuotas      Cuota[]
+  movimientos MovimientoCredito[]
+
+  @@index([lineaCreditoId])
+  @@index([planId])
+}
+
+model Cuota {
+  id        String   @id @default(uuid())
+  creditoId String
+  numero    Int
+  monto     Decimal  @db.Numeric(18, 4)
+  capital   Decimal  @db.Numeric(18, 4)
+  interes   Decimal  @db.Numeric(18, 4)
+  saldo     Decimal  @db.Numeric(18, 4)
+  fechaVto  DateTime
+  pagada    Boolean  @default(false)
+  fechaPago DateTime?
+  montoPago Decimal  @db.Numeric(18, 4) @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  credito Credito @relation(fields: [creditoId], references: [id], onDelete: Cascade)
+
+  @@index([creditoId])
+}
+
+model MovimientoCredito {
+  id          String   @id @default(now())
+  creditoId   String
+  tipo        String
+  monto       Decimal  @db.Numeric(18, 4)
+  descripcion String?
+  createdAt   DateTime @default(now())
+
+  credito Credito @relation(fields: [creditoId], references: [id], onDelete: Cascade)
+
+  @@index([creditoId])
+  @@index([createdAt])
+}
+
+model Comercio {
+  id             String   @id @default(uuid())
+  nombre         String
+  cuit           String   @unique
+  planBNPLId     String
+  comisionPct    Decimal  @db.Numeric(18, 4)
+  montoMin       Decimal  @db.Numeric(18, 4)
+  montoMax       Decimal  @db.Numeric(18, 4)
+  diaLiquidacion Int      @default(10)
+  cbu            String?
+  estado         EstadoComercio @default(ACTIVO)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([planBNPLId])
+}
+
+model SolicitudCredito {
+  id              String   @id @default(uuid())
+  usuarioId       String?
+  comercioId      String?
+  montoSolicitado Decimal  @db.Numeric(18, 4)
+  canal           Canal
+  estado          String   @default("PENDIENTE")
+  decision        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([canal])
+}
+
+model UsuarioBO {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  nombre    String?
+  rol       RolBO    @default(READONLY)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  usuario   String
+  accion    String
+  tabla     String
+  registroId String?
+  cambios   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([tabla])
+}
